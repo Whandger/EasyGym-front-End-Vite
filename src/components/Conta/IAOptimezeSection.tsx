@@ -39,6 +39,13 @@ interface SugestaoExercicio {
   justificativa: string;
 }
 
+interface Recomendacao {
+  problema: string;
+  recomendacao: string;
+  justificativa: string;
+  prioridade: "alta" | "media" | "baixa";
+}
+
 interface RelatorioIA {
   resumo: ResumoTreino[];
   analise: {
@@ -47,8 +54,30 @@ interface RelatorioIA {
     dados_ausentes: string[];
   };
   evolucao: Evolucao[];
+  recomendacoes: Recomendacao[];
   sugestoes_exercicios: SugestaoExercicio[];
 }
+
+type Objetivo = "hipertrofia" | "forca" | "potencia" | "resistencia";
+
+const OBJETIVOS: { value: Objetivo; label: string }[] = [
+  { value: "hipertrofia", label: "Hipertrofia" },
+  { value: "forca", label: "Força" },
+  { value: "potencia", label: "Potência" },
+  { value: "resistencia", label: "Resistência" },
+];
+
+const PRIORIDADE_ESTILO: Record<Recomendacao["prioridade"], string> = {
+  alta: "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 border-red-100 dark:border-red-800",
+  media: "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border-amber-100 dark:border-amber-800",
+  baixa: "bg-gray-50 dark:bg-gray-700/40 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700",
+};
+
+const PRIORIDADE_LABEL: Record<Recomendacao["prioridade"], string> = {
+  alta: "Prioridade alta",
+  media: "Prioridade média",
+  baixa: "Prioridade baixa",
+};
 
 const removerAcentos = (str: string): string => {
   if (!str) return "";
@@ -57,7 +86,8 @@ const removerAcentos = (str: string): string => {
 
 export default function IAOptimezeSection() {
   const [treinos, setTreinos] = useState<Treino[]>([]);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [objetivo, setObjetivo] = useState<Objetivo>("hipertrofia");
   const [relatorio, setRelatorio] = useState<RelatorioIA | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,8 +131,10 @@ export default function IAOptimezeSection() {
     fetchTreinos();
   }, []);
 
-  const handleSelectTreino = (id: number) => {
-    setSelectedId(prev => (prev === id ? null : id));
+  const handleToggleTreino = (id: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((tid) => tid !== id) : [...prev, id]
+    );
   };
 
   const renderTextoComLinks = (texto: string) => {
@@ -177,8 +209,8 @@ export default function IAOptimezeSection() {
   };
 
   const handleAnalisar = async () => {
-    if (selectedId === null) {
-      alert("Selecione um treino.");
+    if (selectedIds.length === 0) {
+      alert("Selecione ao menos um treino.");
       return;
     }
 
@@ -188,7 +220,8 @@ export default function IAOptimezeSection() {
 
     try {
       const response = await api.post("/ai/dicas", {
-        treino_ids: [selectedId],
+        treino_ids: selectedIds,
+        objetivo,
       });
       if (response && typeof response === "object" && "dica" in response) {
         setRelatorio(response.dica as RelatorioIA);
@@ -202,8 +235,9 @@ export default function IAOptimezeSection() {
     }
   };
 
-  const selectedTreino = treinos.find(t => t.id === selectedId);
-  const selectedNome = selectedTreino?.nome || "";
+  const selectedNomes = treinos
+    .filter((t) => selectedIds.includes(t.id))
+    .map((t) => t.nome);
 
   return (
     <div className="p-4 space-y-6">
@@ -219,7 +253,7 @@ export default function IAOptimezeSection() {
             Consultoria IA
           </h2>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Selecione um treino e receba uma análise inteligente
+            Selecione um ou mais treinos e receba uma análise inteligente
           </p>
         </div>
       </div>
@@ -229,16 +263,44 @@ export default function IAOptimezeSection() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <span className="text-sm font-medium text-gray-600 dark:text-gray-300">
-              {selectedId === null
+              {selectedIds.length === 0
                 ? "Nenhum treino selecionado"
-                : `Treino selecionado: ${selectedNome}`}
+                : selectedIds.length === 1
+                ? `Treino selecionado: ${selectedNomes[0]}`
+                : `${selectedIds.length} treinos selecionados: ${selectedNomes.join(", ")}`}
             </span>
+            <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+              Selecionar todos os treinos da semana permite avaliar o volume semanal total.
+            </p>
+          </div>
+        </div>
+
+        {/* Seletor de objetivo */}
+        <div>
+          <span className="text-xs font-medium text-gray-500 dark:text-gray-400 block mb-1.5">
+            Objetivo do treino
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {OBJETIVOS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setObjetivo(opt.value)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-full border transition-colors ${
+                  objetivo === opt.value
+                    ? "bg-blue-600 border-blue-600 text-white"
+                    : "bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-blue-300"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
         </div>
 
         <button
           onClick={handleAnalisar}
-          disabled={loading || treinos.length === 0 || selectedId === null}
+          disabled={loading || treinos.length === 0 || selectedIds.length === 0}
           className="flex items-center gap-1.5 px-5 py-2 text-sm font-medium text-white bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm hover:shadow-md"
         >
           {loading ? (
@@ -249,7 +311,7 @@ export default function IAOptimezeSection() {
           ) : (
             <>
               <span className="material-icons text-sm">auto_awesome</span>
-              Analisar treino
+              Analisar treino{selectedIds.length > 1 ? "s" : ""}
             </>
           )}
         </button>
@@ -270,21 +332,31 @@ export default function IAOptimezeSection() {
 
         {treinos.length > 0 && (
           <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
-            {treinos.map((treino) => (
-              <li
-                key={treino.id}
-                className={`flex items-center gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
-                  selectedId === treino.id
-                    ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 ring-2 ring-blue-500/20"
-                    : "border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-600 hover:bg-gray-50 dark:hover:bg-gray-700/50"
-                }`}
-                onClick={() => handleSelectTreino(treino.id)}
-              >
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-200 truncate">
-                  {treino.nome}
-                </span>
-              </li>
-            ))}
+            {treinos.map((treino) => {
+              const checked = selectedIds.includes(treino.id);
+              return (
+                <li
+                  key={treino.id}
+                  className={`flex items-center gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
+                    checked
+                      ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 ring-2 ring-blue-500/20"
+                      : "border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-600 hover:bg-gray-50 dark:hover:bg-gray-700/50"
+                  }`}
+                  onClick={() => handleToggleTreino(treino.id)}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => handleToggleTreino(treino.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-200 truncate">
+                    {treino.nome}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
@@ -380,6 +452,34 @@ export default function IAOptimezeSection() {
                   </ul>
                 </div>
               )}
+            </section>
+          )}
+
+          {/* Recomendações */}
+          {relatorio.recomendacoes?.length > 0 && (
+            <section className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+              <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100 mb-3">
+                Recomendações
+              </h3>
+              <ul className="space-y-3">
+                {relatorio.recomendacoes.map((rec, idx) => (
+                  <li
+                    key={idx}
+                    className={`p-3 rounded-xl border text-sm space-y-1 ${PRIORIDADE_ESTILO[rec.prioridade] || PRIORIDADE_ESTILO.media}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium">{renderTextoComLinks(rec.problema)}</span>
+                      <span className="text-[10px] uppercase tracking-wide font-semibold shrink-0 opacity-80">
+                        {PRIORIDADE_LABEL[rec.prioridade] || PRIORIDADE_LABEL.media}
+                      </span>
+                    </div>
+                    <p>{renderTextoComLinks(rec.recomendacao)}</p>
+                    {rec.justificativa && (
+                      <p className="text-xs opacity-80">{rec.justificativa}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
 
