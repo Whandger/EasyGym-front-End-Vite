@@ -11,26 +11,28 @@ export default function Layout() {
   }
 
   return (
-    <div className="flex flex-col h-dvh overflow-hidden font-sans dark:bg-gray-950">
-      {/* Header sempre no topo */}
-      <Header />
-      
-      {/* Container principal */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Footer - aparece na esquerda apenas no desktop */}
-        <div className="hidden lg:flex">
-          <Footer />
+    <div className="min-h-dvh flex flex-col lg:flex-row bg-[#f5f7fa] dark:bg-[#0b0e14] text-slate-900 dark:text-slate-100">
+      {/* Desktop persistent left sidebar */}
+      <aside className="hidden lg:flex lg:w-64 xl:w-72 lg:shrink-0 lg:sticky lg:top-0 lg:h-dvh">
+        <Footer variant="sidebar" />
+      </aside>
+
+      {/* Main viewport column */}
+      <div className="flex-1 flex flex-col min-w-0 min-h-dvh">
+        {/* Mobile & tablet sticky top app bar */}
+        <div className="lg:hidden sticky top-0 z-40">
+          <Header />
         </div>
-        
-        {/* Conteúdo principal */}
-        <main className="flex-1 overflow-y-auto bg-gray-100 dark:bg-gray-700">
+
+        {/* Scrollable main content */}
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24 lg:py-8">
           <Outlet />
         </main>
       </div>
-      
-      {/* Footer - visível apenas no mobile (embaixo) */}
-      <div className="lg:hidden">
-        <Footer />
+
+      {/* Mobile & tablet fixed bottom tab navigation */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40">
+        <Footer variant="bottom" />
       </div>
     </div>
   );

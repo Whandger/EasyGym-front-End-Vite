@@ -1,9 +1,9 @@
 export interface ExerciseFormData {
-  id?: number; 
+  id?: number;
   nomeExercicio: string;
   serie: string;
   repeticoes: string;
-  peso?: string;    
+  peso?: string;
   jsonId?: string; // ID do exercício no JSON
 }
 
@@ -20,6 +20,9 @@ export interface ExercicioJSON {
   exerciseId: string;
   musculoAlvo: string[];
   gifUrl: string;
+  partesDoCorpo?: string[];
+  equipamentos?: string[];
+  musculosSecundarios?: string[];
   instrucoes?: string | string[];
 }
 

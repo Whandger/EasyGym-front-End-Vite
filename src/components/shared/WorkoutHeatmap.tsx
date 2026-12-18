@@ -6,7 +6,6 @@ export default function WorkoutHeatmap({ treinosPorData }: Props) {
   const WEEKS = 26;
   const today = new Date();
 
-  // Gera as semanas
   const weeks: Date[][] = [];
   const startDate = new Date(today);
   startDate.setDate(today.getDate() - today.getDay());
@@ -22,25 +21,30 @@ export default function WorkoutHeatmap({ treinosPorData }: Props) {
     weeks.push(week);
   }
 
-  const getLevel = (date: Date): 0 | 1 | 2 | 3 | 4 => {
-    const key = date.toISOString().split("T")[0];
-    const count = treinosPorData[key] ?? 0;
+  const getCount = (date: Date): number => {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return treinosPorData[`${y}-${m}-${d}`] ?? 0;
+  };
+
+  const getLevel = (count: number): 0 | 1 | 2 | 3 | 4 => {
     if (count === 0) return 0;
     if (count === 1) return 2;
+    if (count === 2) return 3;
     return 4;
   };
 
   const levelColors: Record<number, string> = {
-    0: "bg-gray-100",
-    1: "bg-[#E6F1FB]",
-    2: "bg-[#B5D4F4]",
-    3: "bg-[#378ADD]",
-    4: "bg-[#185FA5]",
+    0: 'bg-slate-100 dark:bg-[#1c2436]',
+    1: 'bg-blue-100 dark:bg-blue-950',
+    2: 'bg-blue-300 dark:bg-blue-800',
+    3: 'bg-blue-500 dark:bg-blue-600',
+    4: 'bg-blue-700 dark:bg-blue-400',
   };
 
-  const months = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+  const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
-  // Identifica os índices das semanas que iniciam um novo mês
   const monthLabels: { index: number; label: string }[] = [];
   weeks.forEach((week, i) => {
     const firstDay = week[0];
@@ -51,51 +55,55 @@ export default function WorkoutHeatmap({ treinosPorData }: Props) {
 
   return (
     <div className="w-full">
-      {/* Header */}
-      <div className="flex justify-between items-center mb-2">
-        <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">
-          Frequência anual
+      <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
+        <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+          Últimos 6 meses
         </span>
-        <div className="flex items-center gap-1">
-          <span className="text-[9px] text-gray-400">menos</span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px] text-slate-400 dark:text-slate-500">Menos</span>
           {[0, 1, 2, 3, 4].map((l) => (
-            <div
-              key={l}
-              className={`w-2.5 h-2.5 rounded-xs ${levelColors[l]}`}
-            />
+            <div key={l} className={`w-2.5 h-2.5 rounded-[3px] ${levelColors[l]}`} />
           ))}
-          <span className="text-[9px] text-gray-400">mais</span>
+          <span className="text-[10px] text-slate-400 dark:text-slate-500">Mais</span>
         </div>
       </div>
 
-      {/* Labels de mês – alinhados com as semanas */}
-      <div className="grid grid-cols-[repeat(26,1fr)] gap-0.75 mb-1">
-        {weeks.map((_, i) => {
-          const found = monthLabels.find((m) => m.index === i);
-          return (
-            <div key={i} className="text-[9px] text-gray-400 overflow-hidden whitespace-nowrap">
-              {found ? found.label : ""}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Grid do heatmap */}
-      <div className="grid grid-cols-[repeat(26,1fr)] gap-0.75">
-        {weeks.map((week, wi) => (
-          <div key={wi} className="flex flex-col gap-0.75">
-            {week.map((day, di) => {
-              const level = getLevel(day);
+      <div className="overflow-x-auto eg-scroll pb-1">
+        <div className="min-w-[440px]">
+          {/* Month Labels */}
+          <div className="grid grid-cols-[repeat(26,minmax(0,1fr))] gap-1 mb-1.5">
+            {weeks.map((_, i) => {
+              const found = monthLabels.find((m) => m.index === i);
               return (
                 <div
-                  key={di}
-                  title={`${day.toLocaleDateString("pt-BR")}`}
-                  className={`w-full aspect-square rounded-xs ${levelColors[level]}`}
-                />
+                  key={i}
+                  className="text-[10px] font-medium text-slate-400 dark:text-slate-500 overflow-visible whitespace-nowrap"
+                >
+                  {found ? found.label : ''}
+                </div>
               );
             })}
           </div>
-        ))}
+
+          {/* Grid */}
+          <div className="grid grid-cols-[repeat(26,minmax(0,1fr))] gap-1">
+            {weeks.map((week, wi) => (
+              <div key={wi} className="flex flex-col gap-1">
+                {week.map((day, di) => {
+                  const count = getCount(day);
+                  const level = getLevel(count);
+                  return (
+                    <div
+                      key={di}
+                      title={`${day.toLocaleDateString('pt-BR')}: ${count} ${count === 1 ? 'treino' : 'treinos'}`}
+                      className={`w-full aspect-square rounded-[3px] transition-transform hover:scale-125 ${levelColors[level]}`}
+                    />
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

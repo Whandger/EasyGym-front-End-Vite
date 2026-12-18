@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ExerciseFormData } from '../types';
 import { generateExerciseId } from '../utils/generateId';
+import { useUI } from '../context/UIContext';
 
 interface AddTrainingData {
   nome: string;
@@ -12,6 +13,7 @@ interface Params {
 }
 
 export function useAddTrainingForm({ onAdd }: Params) {
+  const { toast } = useUI();
   const [nomeTreino, setNomeTreino] = useState('');
 
   const [exercicios, setExercicios] = useState<ExerciseFormData[]>([
@@ -25,8 +27,8 @@ export function useAddTrainingForm({ onAdd }: Params) {
   ]);
 
   function addRow() {
-    setExercicios([
-      ...exercicios,
+    setExercicios((prev) => [
+      ...prev,
       {
         id: generateExerciseId(),
         nomeExercicio: '',
@@ -37,12 +39,16 @@ export function useAddTrainingForm({ onAdd }: Params) {
     ]);
   }
 
+  function removeRow(index: number) {
+    setExercicios((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== index) : prev));
+  }
+
   function updateRow(
     index: number,
     field: keyof ExerciseFormData,
     value: string
   ) {
-    setExercicios(prev => {
+    setExercicios((prev) => {
       const newExercicios = [...prev];
       newExercicios[index] = {
         ...newExercicios[index],
@@ -69,19 +75,19 @@ export function useAddTrainingForm({ onAdd }: Params) {
     e.preventDefault();
 
     if (!nomeTreino.trim()) {
-      return alert('Informe o nome do treino');
+      toast('Informe o nome do treino.', 'error');
+      return;
     }
 
-    const validExercises = exercicios.filter((ex) =>
-      ex.nomeExercicio.trim()
-    );
+    const validExercises = exercicios.filter((ex) => ex.nomeExercicio.trim());
 
     if (validExercises.length === 0) {
-      return alert('Adicione pelo menos um exercício');
+      toast('Adicione pelo menos um exercício ao treino.', 'error');
+      return;
     }
 
     onAdd({
-      nome: nomeTreino,
+      nome: nomeTreino.trim(),
       exercicios: validExercises,
     });
 
@@ -93,6 +99,7 @@ export function useAddTrainingForm({ onAdd }: Params) {
     exercicios,
     setNomeTreino,
     addRow,
+    removeRow,
     updateRow,
     handleSubmit,
   };

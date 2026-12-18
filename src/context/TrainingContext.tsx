@@ -3,6 +3,7 @@ import type { Training, ExerciseFormData, TrainingRecord } from '../types';
 import type { ReactNode } from 'react';
 import { api } from '../services/api';
 import { useAuth } from './AuthContext';
+import { useUI } from './UIContext';
 
 interface TrainingContextType {
   trainings: Training[];
@@ -20,6 +21,7 @@ const TrainingContext = createContext<TrainingContextType | undefined>(undefined
 
 export function TrainingProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth();
+  const { toast, confirm } = useUI();
   const [trainings, setTrainings] = useState<Training[]>([]);
   const [history, setHistory] = useState<TrainingRecord[]>([]);
 
@@ -39,20 +41,35 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       try {
         const created = await api.post('/trainings', data);
         setTrainings((prev) => [...prev, created]);
+        toast('Treino criado com sucesso!', 'success');
         return true;
       } catch {
-        alert('Já existe um treino com esse nome.');
+        toast('Já existe um treino com esse nome.', 'error');
         return false;
       }
     },
-    []
+    [toast]
   );
 
-  const deleteTraining = useCallback(async (id: number) => {
-    if (!confirm('Deseja excluir este treino?')) return;
-    await api.del(`/trainings/${id}`);
-    setTrainings((prev) => prev.filter((t) => t.id !== id));
-  }, []);
+  const deleteTraining = useCallback(
+    async (id: number) => {
+      const ok = await confirm({
+        title: 'Excluir treino',
+        description: 'Tem certeza que deseja excluir este treino? Essa ação não pode ser desfeita.',
+        confirmLabel: 'Excluir treino',
+        variant: 'danger',
+      });
+      if (!ok) return;
+      try {
+        await api.del(`/trainings/${id}`);
+        setTrainings((prev) => prev.filter((t) => t.id !== id));
+        toast('Treino excluído.', 'info');
+      } catch {
+        toast('Não foi possível excluir o treino.', 'error');
+      }
+    },
+    [confirm, toast]
+  );
 
   // Localiza a qual treino um exercício pertence e chama o endpoint específico
   const updateExercise = useCallback(
@@ -60,18 +77,28 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       const training = trainings.find((t) => t.exercicios.some((ex) => ex.id === exerciseId));
       if (!training) return;
 
-      const updated = await api.put(`/trainings/${training.id}/exercises/${exerciseId}`, data);
-      setTrainings((prev) => prev.map((t) => (t.id === training.id ? updated : t)));
+      try {
+        const updated = await api.put(`/trainings/${training.id}/exercises/${exerciseId}`, data);
+        setTrainings((prev) => prev.map((t) => (t.id === training.id ? updated : t)));
+        toast('Carga atualizada!', 'success');
+      } catch {
+        toast('Erro ao atualizar exercício.', 'error');
+      }
     },
-    [trainings]
+    [trainings, toast]
   );
 
   const updateTraining = useCallback(
     async (id: number, data: { nome: string; exercicios: ExerciseFormData[] }) => {
-      const updated = await api.put(`/trainings/${id}`, data);
-      setTrainings((prev) => prev.map((t) => (t.id === id ? updated : t)));
+      try {
+        const updated = await api.put(`/trainings/${id}`, data);
+        setTrainings((prev) => prev.map((t) => (t.id === id ? updated : t)));
+        toast('Alterações salvas!', 'success');
+      } catch {
+        toast('Erro ao salvar alterações do treino.', 'error');
+      }
     },
-    []
+    [toast]
   );
 
   const saveTrainingRecord = useCallback(
@@ -90,17 +117,36 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
 
   const updateTrainingRecord = useCallback(
     async (id: number, data: { nome: string; exercicios: ExerciseFormData[] }) => {
-      const updated = await api.put(`/history/${id}`, data);
-      setHistory((prev) => prev.map((r) => (r.id === id ? updated : r)));
+      try {
+        const updated = await api.put(`/history/${id}`, data);
+        setHistory((prev) => prev.map((r) => (r.id === id ? updated : r)));
+        toast('Registro atualizado!', 'success');
+      } catch {
+        toast('Erro ao atualizar registro do histórico.', 'error');
+      }
     },
-    []
+    [toast]
   );
 
-  const deleteTrainingRecord = useCallback(async (id: number) => {
-    if (!confirm('Deseja excluir este registro do histórico?')) return;
-    await api.del(`/history/${id}`);
-    setHistory((prev) => prev.filter((r) => r.id !== id));
-  }, []);
+  const deleteTrainingRecord = useCallback(
+    async (id: number) => {
+      const ok = await confirm({
+        title: 'Excluir registro do histórico',
+        description: 'Deseja remover permanentemente este treino do seu histórico?',
+        confirmLabel: 'Excluir registro',
+        variant: 'danger',
+      });
+      if (!ok) return;
+      try {
+        await api.del(`/history/${id}`);
+        setHistory((prev) => prev.filter((r) => r.id !== id));
+        toast('Registro removido do histórico.', 'info');
+      } catch {
+        toast('Não foi possível excluir o registro.', 'error');
+      }
+    },
+    [confirm, toast]
+  );
 
   return (
     <TrainingContext.Provider
