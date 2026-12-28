@@ -18,13 +18,13 @@ export function useStatusData() {
     return Array.from(anos).sort();
   }, [history]);
 
-  // Ano mais recente para iniciar selecionado
-  const anoInicial = useMemo(() => {
-    if (anosDisponiveis.length === 0) return "";
-    return anosDisponiveis[anosDisponiveis.length - 1];
-  }, [anosDisponiveis]);
+  // null = usar o ano mais recente automaticamente; "" = "Todos os anos"; "2026" = ano específico
+  const [manualYear, setManualYear] = useState<string | null>(null);
+  const selectedYear = useMemo(() => {
+    if (manualYear !== null) return manualYear;
+    return anosDisponiveis.length > 0 ? anosDisponiveis[anosDisponiveis.length - 1] : "";
+  }, [manualYear, anosDisponiveis]);
 
-  const [selectedYear, setSelectedYear] = useState<string>(anoInicial);
   const [selectedMuscle, setSelectedMuscle] = useState<string>("");
   const [selectedExercise, setSelectedExercise] = useState<string>("");
 
@@ -40,7 +40,7 @@ export function useStatusData() {
   // Dias do ano selecionado (considera bissexto)
   const diasDoAno = useMemo(() => {
     if (!selectedYear) return 365;
-    const ano = parseInt(selectedYear);
+    const ano = parseInt(selectedYear, 10);
     return (ano % 4 === 0 && ano % 100 !== 0) || ano % 400 === 0 ? 366 : 365;
   }, [selectedYear]);
 
@@ -50,7 +50,13 @@ export function useStatusData() {
   // Frequência por dia da semana
   const freqPorDia = useMemo(() => {
     const contagem: Record<string, number> = {
-      Dom: 0, Seg: 0, Ter: 0, Qua: 0, Qui: 0, Sex: 0, Sáb: 0,
+      Dom: 0,
+      Seg: 0,
+      Ter: 0,
+      Qua: 0,
+      Qui: 0,
+      Sex: 0,
+      Sáb: 0,
     };
     historyFiltrado.forEach((record) => {
       const partes = record.data.split("/");
@@ -81,7 +87,7 @@ export function useStatusData() {
         }
       });
     });
-    return Array.from(map.values());
+    return Array.from(map.values()).sort((a, b) => a.nome.localeCompare(b.nome));
   }, [historyFiltrado, exerciciosJSON]);
 
   // Exercícios manuais (sem jsonId) do histórico filtrado
@@ -101,7 +107,7 @@ export function useStatusData() {
         }
       });
     });
-    return Array.from(map.values());
+    return Array.from(map.values()).sort((a, b) => a.nome.localeCompare(b.nome));
   }, [historyFiltrado]);
 
   // Músculos disponíveis (apenas dos exercícios do JSON)
@@ -111,13 +117,11 @@ export function useStatusData() {
     return Array.from(set).sort();
   }, [exerciciosJSONdoHistorico]);
 
-  // Lista de exercícios
+  // Lista de exercícios: se nenhum músculo selecionado, mostra todos (JSON + manuais)
   const exerciciosDoMusculo = useMemo(() => {
     if (selectedMuscle === "") {
-      // Modo "Músculo": exibe apenas os manuais
-      return exerciciosManuais;
+      return [...exerciciosJSONdoHistorico, ...exerciciosManuais];
     }
-    // Modo músculo específico: filtra os do JSON pelo músculo
     return exerciciosJSONdoHistorico.filter((ex) => ex.musculos.includes(selectedMuscle));
   }, [selectedMuscle, exerciciosJSONdoHistorico, exerciciosManuais]);
 
@@ -128,14 +132,12 @@ export function useStatusData() {
     historyFiltrado.forEach((record) => {
       record.exercicios.forEach((ex) => {
         if (selectedExercise.startsWith("manual_")) {
-          // Exercício manual: compara pelo nome normalizado
           const nomeNormalizado = ex.nomeExercicio.trim().toLowerCase();
           const selectedNome = selectedExercise.replace("manual_", "");
           if (!ex.jsonId && nomeNormalizado === selectedNome && ex.peso) {
             evo.push({ data: record.data, peso: parseFloat(ex.peso) || 0 });
           }
         } else {
-          // Exercício do JSON: compara pelo jsonId
           if (ex.jsonId === selectedExercise && ex.peso) {
             evo.push({ data: record.data, peso: parseFloat(ex.peso) || 0 });
           }
@@ -151,7 +153,7 @@ export function useStatusData() {
   }, [historyFiltrado, selectedExercise]);
 
   const handleYearChange = (ano: string) => {
-    setSelectedYear(ano);
+    setManualYear(ano);
     setSelectedMuscle("");
     setSelectedExercise("");
   };
@@ -161,14 +163,13 @@ export function useStatusData() {
     return parseFloat(((totalTreinos / diasDoAno) * 100).toFixed(1));
   }, [selectedYear, totalTreinos, diasDoAno]);
 
- const treinosPorData = useMemo(() => {
+  const treinosPorData = useMemo(() => {
     const map: Record<string, number> = {};
     historyFiltrado.forEach((r) => {
-      // r.data está no formato "dd/mm/aaaa"
       const partes = r.data.split("/");
       if (partes.length === 3) {
         const [d, m, a] = partes;
-        const key = `${a}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+        const key = `${a}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
         map[key] = (map[key] ?? 0) + 1;
       }
     });

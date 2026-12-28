@@ -1,6 +1,7 @@
-import { useState, useRef, useEffect } from "react";
-import { createPortal } from "react-dom";
-import type { ExercicioJSON } from "../../types";
+import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { Search, Dumbbell } from 'lucide-react';
+import type { ExercicioJSON } from '../../types';
 
 interface ExerciseSelectProps {
   exercises: ExercicioJSON[];
@@ -8,6 +9,30 @@ interface ExerciseSelectProps {
   onSelect: (exercise: ExercicioJSON) => void;
   onNameChange: (name: string) => void;
   loading?: boolean;
+}
+
+function ExerciseThumbnail({ src, alt }: { src: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+
+  if (failed || !src) {
+    return (
+      <div className="w-14 h-14 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center shrink-0">
+        <Dumbbell className="w-5 h-5" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-14 h-14 rounded-lg bg-white border border-slate-200 dark:border-slate-700 overflow-hidden shrink-0 flex items-center justify-center">
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="w-full h-full object-contain"
+      />
+    </div>
+  );
 }
 
 export default function ExerciseSelect({
@@ -18,6 +43,7 @@ export default function ExerciseSelect({
   loading = false,
 }: ExerciseSelectProps) {
   const [open, setOpen] = useState(false);
+  const [portalStyle, setPortalStyle] = useState<React.CSSProperties>({});
   const inputRef = useRef<HTMLInputElement>(null);
   const portalRef = useRef<HTMLDivElement>(null);
 
@@ -32,102 +58,115 @@ export default function ExerciseSelect({
         setOpen(false);
       }
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    if (open) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [open]);
 
-  const getPortalStyle = (): React.CSSProperties => {
+  const computePortalStyle = (): React.CSSProperties => {
     if (!inputRef.current) return {};
     const rect = inputRef.current.getBoundingClientRect();
     const isMobile = window.innerWidth < 640;
-    const padding = 16;
+    const padding = 12;
 
     if (isMobile) {
       const width = window.innerWidth - padding * 2;
+      const spaceBelow = window.innerHeight - rect.bottom - padding;
       return {
-        position: "fixed",
-        top: rect.bottom + 4,
+        position: 'fixed',
+        top: rect.bottom + 6,
         left: `${padding}px`,
         width: `${width}px`,
-        maxHeight: "60vh",
+        maxHeight: `${Math.min(340, Math.max(180, spaceBelow))}px`,
         zIndex: 9999,
       };
     }
 
-    // Desktop
-    const minDesktopWidth = 320;
-    let width = rect.width;
-    if (width < minDesktopWidth) width = minDesktopWidth;
-
+    const width = Math.max(rect.width, 340);
     let left = rect.left;
-    // Ajuste para não sair da tela
     if (left + width > window.innerWidth - padding) {
       left = window.innerWidth - width - padding;
     }
     if (left < padding) left = padding;
 
+    const spaceBelow = window.innerHeight - rect.bottom - padding;
+
     return {
-      position: "fixed",
-      top: rect.bottom,
+      position: 'fixed',
+      top: rect.bottom + 6,
       left: `${left}px`,
       width: `${width}px`,
-      maxHeight: "60vh",
+      maxHeight: `${Math.min(360, Math.max(200, spaceBelow))}px`,
       zIndex: 9999,
     };
   };
 
-  // Filtra exercícios pelo texto digitado
-  const filtered = exercises.filter((ex) =>
-    ex.nome.toLowerCase().includes(selectedName.toLowerCase())
-  );
+  const openDropdown = () => {
+    setPortalStyle(computePortalStyle());
+    setOpen(true);
+  };
+
+  const query = selectedName.trim().toLowerCase();
+  const filtered = exercises
+    .filter((ex) => !query || ex.nome.toLowerCase().includes(query))
+    .slice(0, 60);
 
   return (
-    <div className="w-full">
+    <div className="w-full relative">
+      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
       <input
         ref={inputRef}
         type="text"
-        placeholder="Selecione o exercício"
-        className="w-full border border-gray-300 dark:border-gray-600 rounded px-2 py-1.5 text-sm bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500"
+        placeholder="Buscar exercício no catálogo..."
+        className="eg-input w-full rounded-xl pl-8 pr-3 py-2 text-xs sm:text-sm"
         value={selectedName}
         onChange={(e) => {
           onNameChange(e.target.value);
-          if (!open) setOpen(true);
+          if (!open) openDropdown();
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={openDropdown}
         required
       />
+
       {open &&
         createPortal(
           <div
             ref={portalRef}
-            style={getPortalStyle()}
-            className="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded shadow overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+            style={portalStyle}
+            className="bg-white dark:bg-[#161d2b] border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl overflow-y-auto eg-scroll divide-y divide-slate-100 dark:divide-slate-800 animate-eg-scale"
           >
             {loading ? (
-              <div className="px-3 py-2 text-gray-400 dark:text-gray-500 text-sm">Carregando...</div>
+              <div className="px-4 py-6 text-center text-slate-400 text-sm">
+                Carregando exercícios...
+              </div>
             ) : filtered.length > 0 ? (
               filtered.map((ex) => (
-                <div
+                <button
                   key={ex.exerciseId}
-                  className="flex items-center gap-3 border-b border-gray-200 dark:border-gray-700 px-3 py-2 hover:bg-blue-50 dark:hover:bg-gray-700 cursor-pointer"
+                  type="button"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-blue-50/70 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                   onClick={() => {
                     onSelect(ex);
                     setOpen(false);
                   }}
                 >
-                  <img
-                    src={ex.gifUrl}
-                    alt={ex.nome}
-                    className="w-28 h-28 md:w-40 md:h-40 rounded object-cover shrink-0"
-                  />
-                  <span className="text-sm md:text-base whitespace-normal wrap-break-word text-gray-700 dark:text-gray-200">
-                    {ex.nome}
-                  </span>
-                </div>
+                  <ExerciseThumbnail src={ex.gifUrl} alt={ex.nome} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-slate-800 dark:text-slate-100 leading-snug line-clamp-2">
+                      {ex.nome}
+                    </p>
+                    {ex.equipamentos && ex.equipamentos.length > 0 && (
+                      <p className="text-[11px] text-slate-400 capitalize mt-0.5 truncate">
+                        {ex.equipamentos.join(', ')}
+                      </p>
+                    )}
+                  </div>
+                </button>
               ))
             ) : (
-              <div className="px-3 py-2 text-gray-400 dark:text-gray-500 text-sm">
-                Nenhum exercício encontrado
+              <div className="px-4 py-6 text-center text-slate-400 dark:text-slate-500 text-sm">
+                Nenhum exercício encontrado para "{selectedName}"
               </div>
             )}
           </div>,

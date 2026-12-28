@@ -9,10 +9,22 @@ import LoginPage from "./pages/LoginPage";
 import { useAuth } from "./context/AuthContext";
 import NotFound from "./pages/NotFound";
 import ExercicioDetailPage from "./pages/ExercicioDetailPage";
+import BrandLogo from "./components/shared/BrandLogo";
 
 function App() {
   const { isAuthenticated, loading } = useAuth();
-  if (loading) return null;
+
+  if (loading) {
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-[#f5f7fa] dark:bg-[#0b0e14]">
+        <BrandLogo size="lg" />
+        <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+          <span className="w-4 h-4 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
+          <span>Carregando sua sessão...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <Routes>

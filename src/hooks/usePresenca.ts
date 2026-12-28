@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTrainingContext } from '../context/TrainingContext';
+import { useUI } from '../context/UIContext';
 import type { Training } from '../types';
 
 interface UsePresencaProps {
@@ -8,9 +9,12 @@ interface UsePresencaProps {
 
 export function usePresenca({ training }: UsePresencaProps) {
   const { saveTrainingRecord } = useTrainingContext();
+  const { toast } = useUI();
 
   // Cronômetro e data/hora
   const [timeString, setTimeString] = useState('');
+  const [dateLabel, setDateLabel] = useState('');
+  const [clockLabel, setClockLabel] = useState('');
   const [duracaoAutomatica, setDuracaoAutomatica] = useState('0h0m');
   const startTimeRef = useRef<Date | null>(null);
 
@@ -28,20 +32,22 @@ export function usePresenca({ training }: UsePresencaProps) {
     startTimeRef.current = agora;
 
     function update() {
-      const agora = new Date();
+      const now = new Date();
 
-      const diaSemana = agora
+      const diaSemana = now
         .toLocaleDateString('pt-BR', { weekday: 'short' })
         .replace('.', '');
 
-      const data = agora.toLocaleDateString('pt-BR');
-      const horaFormatada = String(agora.getHours()).padStart(2, '0');
-      const minutoFormatado = String(agora.getMinutes()).padStart(2, '0');
+      const data = now.toLocaleDateString('pt-BR');
+      const horaFormatada = String(now.getHours()).padStart(2, '0');
+      const minutoFormatado = String(now.getMinutes()).padStart(2, '0');
 
       setTimeString(`${diaSemana} ${data} ${horaFormatada}:${minutoFormatado}`);
+      setDateLabel(`${diaSemana.charAt(0).toUpperCase() + diaSemana.slice(1)}, ${data}`);
+      setClockLabel(`${horaFormatada}:${minutoFormatado}`);
 
       if (startTimeRef.current) {
-        const diffMs = agora.getTime() - startTimeRef.current.getTime();
+        const diffMs = now.getTime() - startTimeRef.current.getTime();
         const diffMin = Math.floor(diffMs / 60000);
         const h = Math.floor(diffMin / 60);
         const m = diffMin % 60;
@@ -69,9 +75,14 @@ export function usePresenca({ training }: UsePresencaProps) {
     }
   }, []);
 
+  const setPresetDuration = useCallback((h: string, m: string) => {
+    setHoras(h);
+    setMinutos(m);
+    setFeedback(null);
+  }, []);
+
   // Função principal para marcar presença
   const marcarPresenca = useCallback(async () => {
-    // Limpa feedback anterior
     setFeedback(null);
 
     if (!training) {
@@ -80,7 +91,7 @@ export function usePresenca({ training }: UsePresencaProps) {
     }
 
     if (!horas.trim() && !minutos.trim()) {
-      setFeedback('error'); // poderia ter uma mensagem específica, mas o componente trata
+      setFeedback('error');
       return;
     }
 
@@ -94,35 +105,33 @@ export function usePresenca({ training }: UsePresencaProps) {
       const minutosFinal = minutos.trim() || '0';
       const duracaoFinal = `${horasFinal}h${minutosFinal}m`;
 
-      // Chamada assíncrona simulada
       await saveTrainingRecord(training, duracaoFinal, data, hora);
 
       setFeedback('success');
-    } catch (error) {
+      setHoras('');
+      setMinutos('');
+      toast(`Presença registrada em "${training.nome}"!`, 'success');
+    } catch {
       setFeedback('error');
+      toast('Erro ao registrar presença. Tente novamente.', 'error');
     } finally {
       setLoading(false);
-      //  esconder o feedback depois de um tempo
-      setTimeout(() => setFeedback(null), 3000);
+      setTimeout(() => setFeedback(null), 3500);
     }
-  }, [training, horas, minutos, saveTrainingRecord]);
+  }, [training, horas, minutos, saveTrainingRecord, toast]);
 
   return {
-    // Dados de exibição
     timeString,
+    dateLabel,
+    clockLabel,
     duracaoAutomatica,
-
-    // Campos de duração
     horas,
     minutos,
     handleHoras,
     handleMinutos,
-
-    // Estado do processo
+    setPresetDuration,
     feedback,
     loading,
-
-    // Ação principal
     marcarPresenca,
   };
 }

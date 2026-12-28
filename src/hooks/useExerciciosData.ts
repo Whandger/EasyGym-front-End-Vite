@@ -1,19 +1,11 @@
-import { useEffect, useState } from 'react';
-import exerciciosJson from "../data/exercicios.json"
+import { useMemo } from 'react';
+import exerciciosJson from '../data/exercicios.json';
+import type { ExercicioJSON } from '../types';
 
-export interface ExercicioJSON {
-  nome: string;
-  exerciseId: string;
-  musculoAlvo: string[];
-  gifUrl: string;
-}
+export type { ExercicioJSON };
 
-export function useExerciciosData() {
-  const [data, setData] = useState<ExercicioJSON[]>([]);
+const typedCatalog = exerciciosJson as ExercicioJSON[];
 
-  useEffect(() => {
-    setData(exerciciosJson);
-  }, []);
-
-  return data;
+export function useExerciciosData(): ExercicioJSON[] {
+  return useMemo(() => typedCatalog, []);
 }
